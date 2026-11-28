@@ -64,7 +64,11 @@ fun JarvisApp() {
     val settingsFactory = remember(container) {
         viewModelFactory {
             initializer {
-                SettingsViewModel(settingsRepository = container.settingsRepository)
+                SettingsViewModel(
+                    settingsRepository = container.settingsRepository,
+                    aiSettingsRepository = container.aiSettingsRepository,
+                    groqProvider = container.groqProvider,
+                )
             }
         }
     }
