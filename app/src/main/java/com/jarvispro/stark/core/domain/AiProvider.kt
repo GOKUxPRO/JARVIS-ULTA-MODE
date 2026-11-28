@@ -24,15 +24,27 @@ data class ChatRequest(
  * request bodies or raw provider responses.
  */
 sealed class AiFailure(val userMessage: String) {
-    data object NoApiKey : AiFailure("No API key is saved. Add one in Settings.")
-    data object NoModelId : AiFailure("No model ID is set. Choose or enter one in Settings.")
-    data object InvalidApiKey : AiFailure("The provider rejected the API key. Check it and save it again.")
-    data object RateLimited : AiFailure("The provider rate limit was reached. Wait a moment and try again.")
-    data object Timeout : AiFailure("The request timed out. Check your connection and try again.")
+    data object NoApiKey : AiFailure("No API key is saved for this account.")
+    data object NoModelId : AiFailure("No model ID is set for this account.")
+    data object NoBaseUrl : AiFailure("No endpoint URL is set for this account.")
+    data object InvalidBaseUrl : AiFailure("The endpoint URL is not valid. Use an https:// address.")
+    data object InvalidApiKey : AiFailure("The provider rejected the API key.")
+    data object RateLimited : AiFailure("The provider rate limit was reached. Try again shortly.")
+    data object Timeout : AiFailure("The request timed out.")
     data object NetworkUnavailable : AiFailure("Could not reach the provider. Check your internet connection.")
     data class RequestRejected(val code: Int) : AiFailure("The provider rejected the request (HTTP $code). Check the model ID.")
-    data class ServerError(val code: Int) : AiFailure("The provider returned an error (HTTP $code). Try again later.")
+    data class ServerError(val code: Int) : AiFailure("The provider returned an error (HTTP $code).")
     data object BadResponse : AiFailure("The provider response could not be understood.")
+    data object NoUsableModel : AiFailure("No usable model. Add an API key and model ID in Models, then choose a primary.")
+}
+
+/** Only transient failures may move a request to the backup model. Key and request errors never do. */
+fun AiFailure.isRecoverable(): Boolean = when (this) {
+    AiFailure.RateLimited,
+    AiFailure.Timeout,
+    AiFailure.NetworkUnavailable -> true
+    is AiFailure.ServerError -> true
+    else -> false
 }
 
 class AiException(val failure: AiFailure) : Exception(failure.userMessage)
