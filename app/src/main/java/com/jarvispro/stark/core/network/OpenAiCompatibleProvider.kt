@@ -131,7 +131,7 @@ internal fun requireBaseUrl(url: String) {
     if (parsed.scheme != "https" && parsed.scheme != "http") throw AiException(AiFailure.InvalidBaseUrl)
 }
 
-/** Converts exceptions to [Result] without swallowing cancellation. */
+/** Converts exceptions to [Result] without swallowing cancellation. Unknown errors never crash the app. */
 private inline fun <T> guard(block: () -> T): Result<T> = try {
     Result.success(block())
 } catch (e: CancellationException) {
@@ -144,8 +144,8 @@ private inline fun <T> guard(block: () -> T): Result<T> = try {
     Result.failure(AiException(AiFailure.NetworkUnavailable))
 } catch (e: JSONException) {
     Result.failure(AiException(AiFailure.BadResponse))
-} catch (e: IllegalArgumentException) {
-    Result.failure(AiException(AiFailure.InvalidBaseUrl))
+} catch (e: Exception) {
+    Result.failure(AiException(AiFailure.BadResponse))
 }
 
 internal fun defaultProviderClient(): OkHttpClient = OkHttpClient.Builder()

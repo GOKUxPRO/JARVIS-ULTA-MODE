@@ -23,6 +23,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.jarvispro.stark.AppContainer
 import com.jarvispro.stark.JarvisApplication
 import com.jarvispro.stark.core.designsystem.JarvisColors
 import com.jarvispro.stark.core.domain.ProviderType
@@ -37,12 +38,6 @@ import com.jarvispro.stark.feature.model.ModelViewModel
 import com.jarvispro.stark.feature.settings.SettingsScreen
 import com.jarvispro.stark.feature.settings.SettingsViewModel
 
-const val NEW_ACCOUNT = "new"
-const val ACCOUNT_ROUTE = "account/{type}/{accountId}"
-
-fun accountRoute(type: ProviderType, accountId: String?): String =
-    "account/${type.name}/${accountId ?: NEW_ACCOUNT}"
-
 /** The four main destinations. Every entry opens a real screen. */
 enum class TopLevelDestination(
     val route: String,
@@ -55,13 +50,14 @@ enum class TopLevelDestination(
     SETTINGS(route = "settings", label = "Settings", icon = Icons.Filled.Settings),
 }
 
+private const val ROUTE_ACCOUNT_NEW = "account/new/{type}"
+private const val ROUTE_ACCOUNT_EDIT = "account/edit/{accountId}"
+
 @Composable
 fun JarvisApp() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    // The bottom bar is hidden on sub-screens such as the account form.
-    val showBottomBar = TopLevelDestination.entries.any { it.route == currentRoute }
 
     val container = (LocalContext.current.applicationContext as JarvisApplication).container
 
@@ -90,38 +86,31 @@ fun JarvisApp() {
     val chatFactory = remember(container) {
         viewModelFactory {
             initializer {
-                ChatViewModel(
-                    accounts = container.providerAccountRepository,
-                    providers = container.providerFactory,
-                )
+                ChatViewModel(container.providerAccountRepository, container.providerFactory)
             }
         }
     }
     val modelFactory = remember(container) {
         viewModelFactory {
-            initializer {
-                ModelViewModel(repository = container.providerAccountRepository)
-            }
+            initializer { ModelViewModel(container.providerAccountRepository) }
         }
     }
 
     Scaffold(
         containerColor = JarvisColors.OledBlack,
         bottomBar = {
-            if (showBottomBar) {
-                JarvisBottomBar(
-                    currentRoute = currentRoute,
-                    onNavigate = { destination ->
-                        navController.navigate(destination.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
+            JarvisBottomBar(
+                currentRoute = currentRoute,
+                onNavigate = { destination ->
+                    navController.navigate(destination.route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
                         }
-                    },
-                )
-            }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+            )
         },
     ) { innerPadding ->
         NavHost(
@@ -138,46 +127,51 @@ fun JarvisApp() {
             composable(TopLevelDestination.MODEL.route) {
                 ModelScreen(
                     viewModel = viewModel(factory = modelFactory),
-                    onAddProvider = { type -> navController.navigate(accountRoute(type, null)) },
-                    onEditAccount = { account -> navController.navigate(accountRoute(account.type, account.id)) },
+                    onAddProvider = { type -> navController.navigate("account/new/${type.name}") },
+                    onEditAccount = { id -> navController.navigate("account/edit/$id") },
                 )
             }
             composable(TopLevelDestination.SETTINGS.route) {
                 SettingsScreen(viewModel = viewModel(factory = settingsFactory))
             }
             composable(
-                route = ACCOUNT_ROUTE,
-                arguments = listOf(
-                    navArgument("type") { type = NavType.StringType },
-                    navArgument("accountId") { type = NavType.StringType },
-                ),
+                route = ROUTE_ACCOUNT_NEW,
+                arguments = listOf(navArgument("type") { type = NavType.StringType }),
             ) { entry ->
-                val type = ProviderType.entries
-                    .firstOrNull { it.name == entry.arguments?.getString("type") }
-                    ?: ProviderType.CUSTOM
-                val rawId = entry.arguments?.getString("accountId") ?: NEW_ACCOUNT
-                val accountId = rawId.takeIf { it != NEW_ACCOUNT }
-                val accountFactory = remember(container, type, accountId) {
-                    viewModelFactory {
-                        initializer {
-                            AccountFormViewModel(
-                                repository = container.providerAccountRepository,
-                                providers = container.providerFactory,
-                                accountId = accountId,
-                                initialType = type,
-                            )
-                        }
-                    }
-                }
-                val accountViewModel: AccountFormViewModel = viewModel(
-                    key = "account-$rawId-${type.name}",
-                    factory = accountFactory,
-                )
+                val type = runCatching { ProviderType.valueOf(entry.arguments?.getString("type").orEmpty()) }
+                    .getOrDefault(ProviderType.CUSTOM)
+                val factory = accountFormFactory(container, accountId = null, presetType = type)
                 AccountFormScreen(
-                    viewModel = accountViewModel,
-                    onFinished = { navController.popBackStack() },
+                    viewModel = viewModel(key = "new-${type.name}", factory = factory),
+                    onDone = { navController.popBackStack() },
+                )
+            }
+            composable(
+                route = ROUTE_ACCOUNT_EDIT,
+                arguments = listOf(navArgument("accountId") { type = NavType.StringType }),
+            ) { entry ->
+                val id = entry.arguments?.getString("accountId")
+                val factory = accountFormFactory(container, accountId = id, presetType = null)
+                AccountFormScreen(
+                    viewModel = viewModel(key = "edit-$id", factory = factory),
+                    onDone = { navController.popBackStack() },
                 )
             }
         }
+    }
+}
+
+private fun accountFormFactory(
+    container: AppContainer,
+    accountId: String?,
+    presetType: ProviderType?,
+) = viewModelFactory {
+    initializer {
+        AccountFormViewModel(
+            accounts = container.providerAccountRepository,
+            providers = container.providerFactory,
+            accountId = accountId,
+            presetType = presetType,
+        )
     }
 }

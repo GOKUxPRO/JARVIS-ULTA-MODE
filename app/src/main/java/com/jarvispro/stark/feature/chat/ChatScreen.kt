@@ -39,7 +39,7 @@ import com.jarvispro.stark.core.domain.ChatRole
 fun ChatScreen(viewModel: ChatViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
-    val lastLength = state.messages.lastOrNull()?.let { (it.text.length + (it.errorText?.length ?: 0)) } ?: 0
+    val lastLength = state.messages.lastOrNull()?.let { it.text.length + (it.errorText?.length ?: 0) } ?: 0
 
     LaunchedEffect(state.messages.size, lastLength) {
         if (state.messages.isNotEmpty()) listState.animateScrollToItem(state.messages.lastIndex)

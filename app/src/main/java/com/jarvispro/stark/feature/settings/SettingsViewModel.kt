@@ -8,6 +8,7 @@ import com.jarvispro.stark.core.data.JarvisSettings
 import com.jarvispro.stark.core.data.SettingsRepository
 import com.jarvispro.stark.core.domain.AiProvider
 import com.jarvispro.stark.core.domain.toAiMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -119,19 +120,27 @@ class SettingsViewModel(
 
     fun onTestConnection() {
         viewModelScope.launch {
-            val key = aiSettingsRepository.readGroqKey()
-            if (key == null) {
-                _groq.update {
-                    it.copy(connection = ConnectionState.Failure(NO_KEY_MESSAGE))
+            try {
+                val key = aiSettingsRepository.readGroqKey()
+                if (key == null) {
+                    _groq.update {
+                        it.copy(connection = ConnectionState.Failure(NO_KEY_MESSAGE))
+                    }
+                    return@launch
                 }
-                return@launch
+                _groq.update { it.copy(connection = ConnectionState.Testing) }
+                val outcome = groqProvider.listModels(key).fold(
+                    onSuccess = { models -> ConnectionState.Success(models) },
+                    onFailure = { error -> ConnectionState.Failure(error.toAiMessage()) },
+                )
+                _groq.update { it.copy(connection = outcome) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _groq.update {
+                    it.copy(connection = ConnectionState.Failure("Unexpected error during the test. Try saving the key again."))
+                }
             }
-            _groq.update { it.copy(connection = ConnectionState.Testing) }
-            val outcome = groqProvider.listModels(key).fold(
-                onSuccess = { models -> ConnectionState.Success(models) },
-                onFailure = { error -> ConnectionState.Failure(error.toAiMessage()) },
-            )
-            _groq.update { it.copy(connection = outcome) }
         }
     }
 

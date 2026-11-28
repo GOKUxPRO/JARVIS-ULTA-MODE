@@ -145,6 +145,9 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             }
         }
 
+        item { JarvisSectionHeader(title = "Voice provider") }
+        item { VoiceSettingsCard() }
+
         item { JarvisSectionHeader(title = "Voice and permissions") }
         item {
             SettingsCard(
