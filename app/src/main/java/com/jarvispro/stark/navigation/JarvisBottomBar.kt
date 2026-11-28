@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -136,6 +135,3 @@ private fun BottomBarItem(
         )
     }
 }
-
-/** Kept for readers who compare with the old one-line nav helper; the colour of unselected items. */
-internal val UnselectedNavColor: Color = JarvisColors.TextSecondary
