@@ -143,9 +143,9 @@ private inline fun <T> guard(block: () -> T): Result<T> = try {
 } catch (e: IOException) {
     Result.failure(AiException(AiFailure.NetworkUnavailable))
 } catch (e: JSONException) {
-    Result.failure(AiException(AiFailure.BadResponse))
+    Result.failure(AiException(AiFailure.UnexpectedResponse("JSON parse error")))
 } catch (e: Exception) {
-    Result.failure(AiException(AiFailure.BadResponse))
+    Result.failure(AiException(AiFailure.UnexpectedResponse(e::class.java.simpleName)))
 }
 
 internal fun defaultProviderClient(): OkHttpClient = OkHttpClient.Builder()

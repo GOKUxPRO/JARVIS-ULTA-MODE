@@ -11,6 +11,7 @@ import com.jarvispro.stark.core.domain.ChatRole
 import com.jarvispro.stark.core.domain.ProviderAccount
 import com.jarvispro.stark.core.domain.isRecoverable
 import com.jarvispro.stark.core.network.ProviderFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -122,6 +123,11 @@ class ChatViewModel(
                     }
                 }
                 showError(assistantId, lastFailure?.failure?.userMessage ?: AiFailure.BadResponse.userMessage)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Any unexpected error becomes a visible message instead of crashing the app.
+                showError(assistantId, "Unexpected error. Try again.")
             } finally {
                 _state.update { it.copy(sending = false) }
             }

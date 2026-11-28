@@ -4,6 +4,7 @@ import com.jarvispro.stark.core.domain.AiException
 import com.jarvispro.stark.core.domain.AiFailure
 import com.jarvispro.stark.core.domain.ChatRequest
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 /** Groq's OpenAI-compatible base URL. Endpoints and SSE format are not verified against live docs in this build. */
@@ -44,7 +45,17 @@ internal fun failureForStatus(code: Int): AiFailure? = when (code) {
 }
 
 internal fun parseModelIds(body: String): List<String> {
-    val data = JSONObject(body).optJSONArray("data") ?: throw AiException(AiFailure.BadResponse)
+    val text = body.trimStart()
+    if (text.startsWith("<")) {
+        throw AiException(AiFailure.UnexpectedResponse("HTML page instead of JSON, check the endpoint URL or network"))
+    }
+    val root = try {
+        JSONObject(text)
+    } catch (e: JSONException) {
+        throw AiException(AiFailure.UnexpectedResponse("body is not JSON"))
+    }
+    val data = root.optJSONArray("data")
+        ?: throw AiException(AiFailure.UnexpectedResponse("JSON has no data list, top-level keys: ${root.keys().asSequence().take(5).toList()}"))
     return (0 until data.length())
         .mapNotNull { index -> data.optJSONObject(index)?.optString("id")?.takeIf { it.isNotBlank() } }
         .sorted()

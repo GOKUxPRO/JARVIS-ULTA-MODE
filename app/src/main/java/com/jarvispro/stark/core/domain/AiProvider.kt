@@ -36,6 +36,8 @@ sealed class AiFailure(val userMessage: String) {
     data class ServerError(val code: Int) : AiFailure("The provider returned an error (HTTP $code).")
     data object BadResponse : AiFailure("The provider response could not be understood.")
     data object NoUsableModel : AiFailure("No usable model. Add an API key and model ID in Models, then choose a primary.")
+    /** Carries only a short, non-secret reason such as a body type or exception name. */
+    data class UnexpectedResponse(val detail: String) : AiFailure("Unexpected provider response: $detail.")
 }
 
 /** Only transient failures may move a request to the backup model. Key and request errors never do. */
